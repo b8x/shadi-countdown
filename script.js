@@ -567,6 +567,17 @@ function revealPage() {
   els.audioToggle?.removeAttribute("aria-hidden");
 }
 
+function openInvitation() {
+  const first = !document.body.classList.contains("unsealed");
+  startMusic();
+  document.body.classList.remove("sealed");
+  document.body.classList.add("unsealed", "invite-open");
+  revealPage();
+  document.getElementById("sealGate")?.remove();
+  if (first) confettiBurst(36);
+  window.dispatchEvent(new CustomEvent("shadi-invite-open"));
+}
+
 function initSeal() {
   const gate = document.getElementById("sealGate");
   const open = document.getElementById("openInvite");
@@ -738,3 +749,10 @@ function initReactive() {
 }
 
 applyGuest();
+
+window.shadi = {
+  guestName,
+  phrase: invitePhrase(),
+  startMusic,
+  openInvitation,
+};
