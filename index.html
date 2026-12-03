@@ -11,9 +11,22 @@
       href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Poppins:wght@400;500;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=16" />
+    <link rel="stylesheet" href="styles.css?v=19" />
   </head>
-  <body>
+  <body class="sealed">
+    <div class="seal-gate" id="sealGate">
+      <button type="button" class="invite-card" id="openInvite" aria-label="Open the invitation">
+        <p class="seal-mark">शुभ विवाह</p>
+        <p class="seal-for" id="sealFor">You're invited</p>
+        <p class="seal-names">Wedding Squad</p>
+        <p class="seal-date">15 February 2027</p>
+        <span class="wax" aria-hidden="true">
+          <span class="wax-ring"><span class="wax-core">ॐ</span></span>
+        </span>
+        <span class="seal-hint">Tap to open</span>
+      </button>
+    </div>
+
     <div class="scene" aria-hidden="true">
       <div class="festive-sky"></div>
       <div class="scene-groom"></div>
@@ -53,7 +66,7 @@
 
     <audio id="baraatTrack" src="assets/sound.mp3" loop preload="none"></audio>
 
-    <button type="button" class="audio-toggle" id="audioToggle" aria-pressed="false">
+    <button type="button" class="audio-toggle" id="audioToggle" aria-pressed="false" aria-hidden="true">
       <span class="audio-icon" aria-hidden="true">🔇</span>
       <span class="audio-label">Tap for music</span>
     </button>
@@ -62,7 +75,7 @@
     <div class="cracker cracker-b" data-cracker aria-hidden="true"></div>
     <div class="cracker cracker-c" data-cracker aria-hidden="true"></div>
 
-    <main class="page">
+    <main class="page" aria-hidden="true">
       <p class="devanagari reveal" style="--d: 0s">शुभ विवाह</p>
 
       <div class="stage">
@@ -76,6 +89,7 @@
         <div class="ceremony">
           <header class="hero reveal" style="--d: 0.12s">
             <p class="eyebrow"><span></span> Baraat · Save the date <span></span></p>
+            <p class="guest-line" id="guestLine" hidden></p>
             <h1>Wedding <em>Squad</em></h1>
             <time datetime="2027-02-15">15 February 2027</time>
           </header>
@@ -91,6 +105,11 @@
               <div class="unit"><span class="digit pulse" id="seconds" data-value="00">00</span><span class="label">Seconds</span></div>
             </div>
           </section>
+
+          <div class="invite-actions reveal" style="--d: 0.26s">
+            <a class="action action-rsvp" id="rsvpLink" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=Shubh%20Vivah%20%E2%80%94%20I'll%20be%20there!%0AWedding%20Squad%20%C2%B7%2015%20February%202027%0APune%20%E2%86%92%20Gwalior">RSVP on WhatsApp</a>
+            <button type="button" class="action action-cal" id="addCal">Add to calendar</button>
+          </div>
 
           <section class="route-inline reveal" style="--d: 0.28s" aria-label="Pune to Gwalior driving route">
             <p class="route-kicker">Driving route</p>
@@ -125,7 +144,7 @@
       </div>
     </main>
 
-    <footer class="wishes reveal" style="--d: 0.45s">
+    <footer class="wishes reveal" style="--d: 0.45s" aria-hidden="true">
       <span class="wish-ornament" aria-hidden="true">❀</span>
       <p>सदा सुखी रहो · A lifetime of laughter, marigolds &amp; music</p>
       <span class="wish-ornament" aria-hidden="true">❀</span>
@@ -137,7 +156,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js"></script>
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=10"></script>
     <script src="route.js?v=3"></script>
   </body>
 </html>
