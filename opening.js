@@ -43,7 +43,8 @@ async function boot() {
   sun.position.set(-1.5, 3.2, 2.4);
   scene.add(sun);
 
-  const petalMat = buildMandap(THREE, scene);
+  const mandap = buildMandap(THREE, scene, camera);
+  const petalMat = mandap.flowerMat;
 
   let leftMap;
   let rightMap;
@@ -214,6 +215,7 @@ async function boot() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    mandap.fit();
     if (phase === "wait") fitHands();
   });
 
@@ -259,98 +261,264 @@ function handMaterial(THREE, map, mobile) {
   });
 }
 
-function buildMandap(THREE, scene) {
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(8, 5.2), clothMaterial(THREE, 0));
-  backdrop.position.set(0, 0.05, -1.35);
+function buildMandap(THREE, scene, camera) {
+  const uvVert = "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }";
+  const frame = new THREE.Group();
+  frame.position.set(0, -0.02, -0.32);
+  scene.add(frame);
+
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), silkMaterial(THREE, uvVert));
+  backdrop.position.set(0, 0.02, -1.55);
   scene.add(backdrop);
 
-  [-1, 1].forEach((side) => {
-    const drape = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 3.4), clothMaterial(THREE, side));
-    drape.position.set(side * 1.05, -0.05, -0.35);
-    drape.rotation.y = side * -0.28;
-    scene.add(drape);
-  });
+  const gold = goldMaterial(THREE, uvVert);
+  const addPillar = (x, z, h) => {
+    const group = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, h, 24), gold);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.072, 0.07, 24), gold);
+    base.position.y = -h / 2;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.05, 24), gold);
+    neck.position.y = -h / 2 + 0.07;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.028, 0.07, 24), gold);
+    cap.position.y = h / 2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.01, 8, 22), gold);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = h / 2 - 0.02;
+    group.add(shaft, base, neck, cap, ring);
+    group.position.set(x, 0.02, z);
+    frame.add(group);
+    return group;
+  };
+  addPillar(-1.02, 0.12, 2.22);
+  addPillar(1.02, 0.12, 2.22);
+  addPillar(-1.18, -0.72, 2.05);
+  addPillar(1.18, -0.72, 2.05);
 
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(2.4, 64), floorMaterial(THREE));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, -1.15, 0.35);
-  scene.add(floor);
+  const arch = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-1.02, 1.05, 0.12),
+    new THREE.Vector3(0, 1.24, -0.02),
+    new THREE.Vector3(1.02, 1.05, 0.12)
+  );
+  frame.add(new THREE.Mesh(new THREE.TubeGeometry(arch, 48, 0.016, 8, false), gold));
+
+  const canopy = new THREE.Mesh(archedCloth(THREE, 2.16, 0.3, 0.1), canopyMaterial(THREE, uvVert));
+  canopy.position.set(0, 1.16, -0.22);
+  canopy.renderOrder = -1;
+  frame.add(canopy);
+
+  [-1, 1].forEach((side) => {
+    const drape = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 2.45), drapeMaterial(THREE, uvVert, side));
+    drape.position.set(side * 1.38, -0.02, -0.28);
+    drape.rotation.y = side * -0.42;
+    drape.renderOrder = -1;
+    frame.add(drape);
+  });
 
   const flowerMat = new THREE.SpriteMaterial({
     map: marigoldTexture(THREE),
     transparent: true,
     depthWrite: false,
   });
-  for (let i = 0; i < 18; i++) {
-    const t = i / 17;
-    const x = (t - 0.5) * 2.5;
-    const sprite = new THREE.Sprite(flowerMat);
-    sprite.position.set(x, 0.92 - Math.sin(t * Math.PI) * 0.16, -0.2);
-    const s = 0.11 + (i % 2) * 0.025;
-    sprite.scale.set(s, s, 1);
-    scene.add(sprite);
+  const hang = (points, size) => {
+    points.forEach((point, i) => {
+      const sprite = new THREE.Sprite(flowerMat);
+      sprite.position.copy(point);
+      const s = size + (i % 2) * 0.018;
+      sprite.scale.set(s, s, 1);
+      sprite.renderOrder = 1;
+      frame.add(sprite);
+    });
+  };
+  const swag = [];
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const u = (t - 0.5) * 2;
+    swag.push(new THREE.Vector3(-0.9 + 1.8 * t, 0.78 - 0.12 * (1 - u * u), 0.18));
   }
+  frame.add(new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(swag), 40, 0.005, 5, false),
+    gold
+  ));
+  hang(swag, 0.095);
+  [-0.9, 0.9].forEach((x) => {
+    const drop = [];
+    for (let i = 0; i < 4; i++) drop.push(new THREE.Vector3(x, 0.7 - i * 0.1, 0.2));
+    frame.add(new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(drop), 8, 0.004, 4, false),
+      gold
+    ));
+    hang(drop, 0.075);
+  });
+
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.85, 80), rangoliMaterial(THREE, uvVert));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, -1.14, 0.42);
+  floor.renderOrder = -1;
+  scene.add(floor);
 
   const glowMat = new THREE.SpriteMaterial({
     map: softDisc(THREE, "#ffb15a"),
     transparent: true,
     depthWrite: false,
-    opacity: 0.55,
+    opacity: 0.7,
   });
-  [[-0.7, -1.05, 0.2], [0.7, -1.05, 0.2]].forEach(([x, y, z]) => {
+  const flameMat = new THREE.SpriteMaterial({
+    map: softDisc(THREE, "#ffe7b0"),
+    transparent: true,
+    depthWrite: false,
+  });
+  [[-0.78, -1.02, 0.28], [0.78, -1.02, 0.28]].forEach(([x, y, z]) => {
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.042, 18, 12), gold);
+    bowl.scale.set(1, 0.42, 1);
+    bowl.position.set(x, y, z);
+    frame.add(bowl);
     const glow = new THREE.Sprite(glowMat);
-    glow.position.set(x, y, z);
-    glow.scale.set(0.28, 0.12, 1);
-    scene.add(glow);
+    glow.position.set(x, y + 0.05, z + 0.02);
+    glow.scale.set(0.26, 0.16, 1);
+    glow.renderOrder = 1;
+    const flame = new THREE.Sprite(flameMat);
+    flame.position.set(x, y + 0.07, z + 0.03);
+    flame.scale.set(0.045, 0.07, 1);
+    flame.renderOrder = 1;
+    frame.add(glow, flame);
   });
-  return flowerMat;
+
+  function fit() {
+    const dist = camera.position.z - frame.position.z;
+    const visH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
+    const visW = visH * camera.aspect;
+    frame.scale.setScalar(THREE.MathUtils.clamp((visW * 0.84) / 2.2, 0.7, 1.16));
+    const distB = camera.position.z - backdrop.position.z;
+    const visHB = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * distB;
+    backdrop.scale.set(visHB * camera.aspect * 1.08, visHB * 1.08, 1);
+  }
+  fit();
+  return { flowerMat, fit };
 }
 
-function clothMaterial(THREE, side) {
+function silkMaterial(THREE, vertexShader) {
   return new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
-    uniforms: { uSide: { value: side } },
-    vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    vertexShader,
     fragmentShader: `
       varying vec2 vUv;
-      uniform float uSide;
       void main() {
-        float fold = sin((vUv.x + uSide * 0.15) * 22.0);
-        vec3 deep = vec3(0.145, 0.028, 0.055);
-        vec3 mid = vec3(0.42, 0.09, 0.16);
-        vec3 col = mix(deep, mid, smoothstep(0.0, 1.0, vUv.y) * 0.85);
-        col += vec3(0.18, 0.05, 0.05) * fold * 0.18;
-        if (abs(uSide) > 0.5) {
-          float trim = step(0.965, max(vUv.x, vUv.y)) + step(vUv.x, 0.035);
-          col = mix(col, vec3(0.91, 0.76, 0.42), clamp(trim, 0.0, 1.0));
-        }
+        float pleat = pow(0.5 + 0.5 * sin(vUv.x * 52.0), 1.45);
+        vec3 deep = vec3(0.09, 0.016, 0.036);
+        vec3 mid = vec3(0.38, 0.07, 0.12);
+        vec3 col = mix(deep, mid, 0.22 + 0.7 * pleat);
+        col += vec3(0.14, 0.045, 0.03) * smoothstep(0.15, 1.0, vUv.y) * 0.45;
+        float glow = exp(-pow((vUv.x - 0.5) * 2.6, 2.0) - pow((vUv.y - 0.46) * 2.1, 2.0));
+        col += vec3(0.2, 0.07, 0.04) * glow;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
 }
 
-function floorMaterial(THREE) {
+function goldMaterial(THREE, vertexShader) {
   return new THREE.ShaderMaterial({
-    vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    side: THREE.DoubleSide,
+    vertexShader,
+    fragmentShader: `
+      varying vec2 vUv;
+      void main() {
+        float flute = pow(0.55 + 0.45 * sin(vUv.x * 62.832), 1.7);
+        vec3 col = mix(vec3(0.38, 0.2, 0.04), vec3(1.0, 0.86, 0.45), flute);
+        float band = smoothstep(0.018, 0.0, abs(vUv.y - 0.12))
+          + smoothstep(0.018, 0.0, abs(vUv.y - 0.88))
+          + smoothstep(0.01, 0.0, abs(vUv.y - 0.5));
+        col = mix(col, vec3(1.0, 0.95, 0.72), clamp(band, 0.0, 1.0));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+function canopyMaterial(THREE, vertexShader) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader,
+    fragmentShader: `
+      varying vec2 vUv;
+      void main() {
+        float pleat = pow(0.5 + 0.5 * sin(vUv.x * 40.0), 1.3);
+        vec3 col = mix(vec3(0.16, 0.03, 0.055), vec3(0.48, 0.09, 0.15), 0.28 + 0.6 * pleat);
+        col *= 0.82 + 0.28 * vUv.y;
+        float scallop = 0.08 + 0.04 * sin(vUv.x * 34.0);
+        col = mix(col, vec3(0.98, 0.8, 0.42), smoothstep(scallop + 0.055, scallop, vUv.y));
+        float side = smoothstep(0.035, 0.0, vUv.x) + smoothstep(0.965, 1.0, vUv.x);
+        col = mix(col, vec3(0.98, 0.8, 0.42), clamp(side, 0.0, 1.0));
+        float alpha = smoothstep(0.0, 0.02, vUv.y - (scallop - 0.08));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+function drapeMaterial(THREE, vertexShader, side) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: { uSide: { value: side } },
+    vertexShader,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uSide;
+      void main() {
+        float pleat = pow(0.5 + 0.5 * sin((vUv.x + 0.15) * 28.0), 1.35);
+        vec3 col = mix(vec3(0.12, 0.022, 0.045), vec3(0.46, 0.08, 0.14), 0.25 + 0.7 * pleat);
+        col += vec3(0.1, 0.035, 0.025) * vUv.y * 0.35;
+        float inner = uSide < 0.0 ? vUv.x : 1.0 - vUv.x;
+        float edge = inner - 0.2 * sin(vUv.y * 3.14159);
+        col = mix(col, vec3(0.98, 0.8, 0.42), smoothstep(0.075, 0.02, edge));
+        col = mix(col, vec3(0.98, 0.8, 0.42), smoothstep(0.04, 0.0, vUv.y));
+        gl_FragColor = vec4(col, smoothstep(0.0, 0.03, edge));
+      }
+    `,
+  });
+}
+
+function rangoliMaterial(THREE, vertexShader) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader,
     fragmentShader: `
       varying vec2 vUv;
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
-        vec3 floor = vec3(0.11, 0.025, 0.045);
-        float ring = smoothstep(0.018, 0.0, abs(r - 0.55)) + smoothstep(0.012, 0.0, abs(r - 0.38));
-        float ring2 = smoothstep(0.01, 0.0, abs(r - 0.22));
-        vec3 gold = vec3(0.91, 0.74, 0.4);
-        vec3 cream = vec3(1.0, 0.93, 0.82);
-        vec3 col = floor;
-        col = mix(col, gold, ring);
-        col = mix(col, cream, ring2);
-        col = mix(col, floor, smoothstep(0.72, 1.0, r));
-        gl_FragColor = vec4(col, 1.0);
+        float a = atan(p.y, p.x);
+        float petal = pow(max(cos(a * 8.0), 0.0), 0.55);
+        vec3 col = vec3(0.075, 0.014, 0.03);
+        col = mix(col, vec3(0.95, 0.74, 0.34), smoothstep(0.01, 0.0, abs(r - 0.78)));
+        col = mix(col, vec3(1.0, 0.93, 0.78), smoothstep(0.006, 0.0, abs(r - 0.7)));
+        col = mix(col, vec3(1.0, 0.5, 0.12), smoothstep(0.008, 0.0, abs(r - 0.58)));
+        float lotus = smoothstep(0.012, 0.0, abs(r - (0.1 + petal * 0.26)));
+        float center = smoothstep(0.11, 0.03, r);
+        col = mix(col, vec3(0.98, 0.8, 0.4), max(lotus, center));
+        col = mix(col, vec3(1.0, 0.93, 0.66), smoothstep(0.035, 0.0, r));
+        gl_FragColor = vec4(col, smoothstep(1.0, 0.82, r));
       }
     `,
   });
+}
+
+function archedCloth(THREE, width, height, sag) {
+  const geo = new THREE.PlaneGeometry(width, height, 32, 6);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const nx = x / (width * 0.5);
+    pos.setY(i, y + Math.cos(nx * Math.PI * 0.5) * sag);
+    pos.setZ(i, -nx * nx * 0.08);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function buildCard(THREE, phrase) {
